@@ -33,9 +33,42 @@ SECRET_KEY из Remnawave → Nodes:
 
 ### Пример вывода
 
-Фрагмент вывода после запуска контейнеров. Тег inbound строится из первой части домена, а путь для Host генерируется при установке и выводится в инструкции.
+Ниже имитация успешного сеанса с уже установленными Docker Compose и OpenSSL и активным UFW. Имена контейнеров, выбранный шаблон и сгенерированный путь будут отличаться.
 
 ```text
+Установщик ноды Remnawave для Ubuntu 24.04
+
+Настроит VLESS + XHTTP, запустит Caddy для HTTPS и установит случайную страницу-заглушку.
+Добавит правила UFW, если он установлен, и подготовит JSON и настройки для панели Remnawave.
+
+1 — Запустить установку
+2 — Отменить
+Выберите действие [1/2]: 1
+Введите адрес панели Remnawave (исходящий IPv4 или IPv6): 203.0.113.10
+Порт взаимодействия с панелью Remnawave [2222]:
+Домен ноды (например node.example.com): node.example.com
+Email для ACME: admin@example.com
+SECRET_KEY из Remnawave → Nodes:
+
+Список открытых портов
+Status: active
+
+To                         Action      From
+--                         ------      ----
+22/tcp                     ALLOW       Anywhere
+80/tcp                     ALLOW       Anywhere
+443/tcp                    ALLOW       Anywhere
+2222/tcp                   ALLOW       203.0.113.10
+22/tcp (v6)                ALLOW       Anywhere (v6)
+80/tcp (v6)                ALLOW       Anywhere (v6)
+443/tcp (v6)               ALLOW       Anywhere (v6)
+Если у VPS включён сетевой экран провайдера, разрешите входящие TCP 80 и 443, а TCP 2222 разрешите с IP 203.0.113.10.
+Использую встроенную страницу WATAFA.
+Valid configuration
+NAME                    IMAGE                   SERVICE     STATUS
+remnanode-caddy-1       caddy:2.11.3            caddy       Up 1 second
+remnanode-remnanode-1   remnawave/node:latest   remnanode   Up 1 second
+
 Профиль для импорта: /opt/remnanode/config-profile.json
 Настройки панели: /opt/remnanode/panel-setup.txt
 
@@ -47,4 +80,81 @@ Nodes → откройте ноду, ключ которой ввели при �
 Порт API: 2222
 Назначьте новый Config Profile, активируйте inbound node_VLESS_XHTTP_TLS_SELFSTEAL.
 Добавьте inbound в Internal Squad тестового пользователя.
+
+Hosts → Create. Выберите тот же профиль и inbound.
+Remark: node.example.com
+Address: node.example.com
+Port: 443
+Advanced / Host Overrides:
+  Security Layer: TLS
+  Path: /api/0123456789abcdef0123456789abcdef0123456789abcdef
+  SNI и HTTP Host (если доступны): node.example.com
+  ALPN (если доступно): h2
+Транспорт XHTTP и mode auto наследуются из профиля. Flow оставьте пустым.
+
+На ноде проверьте сокет и сайт:
+  cd /opt/remnanode
+  ss -lx | grep -F '/dev/shm/remnawave-xhttp.socket'
+  curl -I --http2 https://node.example.com/
+
+Обновите подписку тестового пользователя. В записи VLESS проверьте
+type=xhttp, security=tls и внешний Path. Затем подключитесь клиентом.
+При ошибке: docker compose logs --since=5m --tail=100 caddy remnanode
+
+Скопируйте JSON между строками ---- в Remnawave → Config Profiles.
+----
+{
+  "log": {
+    "loglevel": "warning"
+  },
+  "inbounds": [
+    {
+      "tag": "node_VLESS_XHTTP_TLS_SELFSTEAL",
+      "listen": "/dev/shm/remnawave-xhttp.socket,0660",
+      "protocol": "vless",
+      "settings": {
+        "clients": [],
+        "decryption": "none"
+      },
+      "streamSettings": {
+        "network": "xhttp",
+        "security": "none",
+        "xhttpSettings": {
+          "mode": "auto",
+          "path": "/_rw_xhttp_internal"
+        }
+      }
+    }
+  ],
+  "outbounds": [
+    {
+      "tag": "DIRECT",
+      "protocol": "freedom"
+    },
+    {
+      "tag": "BLOCK",
+      "protocol": "blackhole"
+    }
+  ],
+  "routing": {
+    "domainStrategy": "IPOnDemand",
+    "rules": [
+      {
+        "type": "field",
+        "ip": [
+          "geoip:private"
+        ],
+        "outboundTag": "BLOCK"
+      },
+      {
+        "type": "field",
+        "domain": [
+          "geosite:private"
+        ],
+        "outboundTag": "BLOCK"
+      }
+    ]
+  }
+}
+----
 ```
