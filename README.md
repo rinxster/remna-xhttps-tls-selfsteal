@@ -1,5 +1,7 @@
 # Remnawave Node — VLESS + XHTTP + TLS
 
+Скрипт разворачивает ноду Remnawave с VLESS + XHTTP и TLS через Caddy, настраивает сайт-заглушку на том же домене и готовит профиль для импорта в панель.
+
 ## Перед запуском (Prerequisites)
 
 - **VPS с Ubuntu 24.04.** Нужны `python3`, `wget` для команды ниже, интерактивный SSH-сеанс и права root или `sudo`. Каталог `/opt/remnanode` должен отсутствовать.
