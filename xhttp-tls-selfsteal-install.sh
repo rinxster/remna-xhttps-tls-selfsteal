@@ -5,12 +5,12 @@ umask 077
 die() { printf '%s\n' "$*" >&2; exit 1; }
 trap 'printf "Ошибка на строке %s. Проверьте вывод выше. Созданные файлы сохранены.\n" "$LINENO" >&2' ERR
 
-[[ ${1:-} != --help ]] || { printf '%s\n' 'sudo bash install.sh — установка новой ноды на Ubuntu 24.04'; exit 0; }
+[[ ${1:-} != --help ]] || { printf '%s\n' 'sudo bash xhttp-tls-selfsteal-install.sh — установка на Ubuntu 22.04, 24.04 или 26.04 LTS'; exit 0; }
 [[ $# == 0 ]] || die 'Использование: sudo bash install.sh'
 [[ $EUID == 0 && -t 0 ]] || die 'Запустите от root в интерактивном SSH-сеансе.'
 
 cat <<'INTRO'
-Установщик ноды Remnawave для Ubuntu 24.04
+Установщик ноды Remnawave для Ubuntu 22.04, 24.04 и 26.04 LTS
 
 Настроит VLESS + XHTTP, запустит Caddy для HTTPS и установит случайную страницу-заглушку.
 Добавит правила UFW, если он установлен, и подготовит JSON и настройки для панели Remnawave.
@@ -31,7 +31,10 @@ while true; do
 done
 
 . /etc/os-release
-[[ $ID == ubuntu && $VERSION_ID == 24.04 ]] || die 'Этот установщик рассчитан на Ubuntu 24.04.'
+case "${ID:-}:${VERSION_ID:-}" in
+    ubuntu:22.04|ubuntu:24.04|ubuntu:26.04) ;;
+    *) die 'Поддерживаются Ubuntu 22.04, 24.04 и 26.04 LTS.' ;;
+esac
 stack=/opt/remnanode
 [[ ! -e $stack && ! -L $stack ]] || die "$stack уже существует. Используйте чистую ноду или продолжите настройку существующей вручную."
 
@@ -83,7 +86,9 @@ if ! docker compose version >/dev/null 2>&1 || ! command -v openssl >/dev/null; 
             packages+=(docker.io docker-compose-v2)
         fi
     fi
-    apt-get install -y "${packages[@]}"
+    if ! apt-get install -y "${packages[@]}"; then
+        die 'Не удалось установить зависимости. Для docker-compose-v2 проверьте репозиторий universe и обновления вашего выпуска (например, jammy-updates на 22.04). Для docker-compose-plugin нужен репозиторий Docker.'
+    fi
 fi
 docker compose version >/dev/null
 docker info --format '{{.ServerVersion}}' >/dev/null
